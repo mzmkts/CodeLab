@@ -27,6 +27,12 @@ public class ObjectCharger : MonoBehaviour
         }
     }
 
+    /// <summary>Сброс головоломки: забыть батарею, которая была рядом в прошлой попытке.</summary>
+    public void ForgetBattery()
+    {
+        battery = null;
+    }
+
     public void SetPower(bool state)
     {
         Debug.Log("SetPower: " + state);

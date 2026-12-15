@@ -55,4 +55,13 @@ public class PanelControllers : MonoBehaviour
             }
         }
     }
+
+    public void ClosePause()
+    {
+        pausePanel.SetActive(false);
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        playerMovement.enabled = true;
+        cameraInput.enabled = true;
+    }
 }

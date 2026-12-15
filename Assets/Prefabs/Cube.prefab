@@ -387,7 +387,7 @@ MonoBehaviour:
   m_PreserveMeshAssetOnDestroy: 0
   assetGuid: 
   m_Mesh: {fileID: 0}
-  m_VersionIndex: 32
+  m_VersionIndex: 41
   m_IsSelectable: 1
   m_SelectedFaces: 
   m_SelectedEdges: []
@@ -527,6 +527,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ObjectController
   canCharge: 0
+  moveSpeed: 2
+  rotateSpeed: 180
 --- !u!33 &5029965439598687928
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -550,6 +552,17 @@ MonoBehaviour:
   playerCamera: {fileID: 0}
   positionText: {fileID: 8885935992089145321}
   scanDistance: 10
+  displayName: 
+  heightAboveObject: 0.4
+  fadeSpeed: 8
+  outline: 1
+  scaleWithDistance: 1
+  referenceDistance: 5
+  scaleRange: {x: 0.6, y: 2}
+  nameColor: {r: 1, g: 1, b: 1, a: 1}
+  xColor: {r: 1, g: 0.42, b: 0.42, a: 1}
+  yColor: {r: 0.45, g: 0.9, b: 0.5, a: 1}
+  zColor: {r: 0.42, g: 0.65, b: 1, a: 1}
 --- !u!1 &8806785756628693922
 GameObject:
   m_ObjectHideFlags: 0
@@ -642,7 +655,7 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 36
+  m_fontSize: 24
   m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 0

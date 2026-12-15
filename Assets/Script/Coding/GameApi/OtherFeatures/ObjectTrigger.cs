@@ -21,6 +21,10 @@ public class ObjectTrigger : MonoBehaviour
 
         if (battery == null || !battery.isCharged) return;
 
+        // Внутри головоломки дверь открывает PuzzleZone (On Solved), и только после проверки всех условий
+        if (PuzzleZone.Current != null)
+            return;
+
         Debug.Log("Open Door");
         doorController.Open();
     }

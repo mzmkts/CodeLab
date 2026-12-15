@@ -1,7 +1,9 @@
-
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using TMPro;
 using UnityEngine;
-using System.Linq;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Scripting;
@@ -16,7 +18,9 @@ public class CodeExecutor : MonoBehaviour
     public SpawnerManager spawner;
 
     private bool isRunning;
-    private bool queueFinished;
+
+    /// <summary>Идёт ли сейчас программа игрока (для ловушек и т.п.).</summary>
+    public static bool IsRunning { get; private set; }
 
     public async void RunCode()
     {
@@ -26,7 +30,9 @@ public class CodeExecutor : MonoBehaviour
             return;
         }
 
-        if (CommandProcessor.Instance == null)
+        CommandProcessor processor = CommandProcessor.Instance;
+
+        if (processor == null)
         {
             outputText.text = "CommandProcessor not found!";
             return;
@@ -45,66 +51,106 @@ public class CodeExecutor : MonoBehaviour
             return;
         }
 
+        // Головоломка, в комнате которой стоит игрок (null = свободная песочница)
+        PuzzleZone zone = PuzzleZone.Current;
+
+        if (zone != null && zone.IsSolved)
+        {
+            outputText.text = "Puzzle already solved";
+            return;
+        }
+
         isRunning = true;
-        queueFinished = false;
-
-        var processor = CommandProcessor.Instance;
-
-        processor.OnQueueFinished += HandleQueueFinished;
-
-        var environment = new CodeEnvironment(
-            objectDatabase,
-            spawner
-        );
-
-        var options = ScriptOptions.Default
-            .AddReferences(typeof(ObjectController).Assembly)
-            .AddReferences(typeof(Vector3).Assembly)
-            .AddImports("UnityEngine");
+        IsRunning = true;
+        AudioManager.Play("run");
 
         try
         {
-            await CSharpScript.EvaluateAsync<object>(
-                code,
-                options,
-                environment,
-                typeof(CodeEnvironment)
+            // Каждая попытка начинается с исходного состояния комнаты
+            if (zone != null)
+                zone.ResetState();
+
+            outputText.text = "Executing commands...";
+
+            CancellationToken token = processor.BeginRun();
+
+            var environment = new CodeEnvironment(
+                objectDatabase,
+                spawner
             );
 
-            if (queueFinished || !processor.IsBusy)
+            var options = ScriptOptions.Default
+                .AddReferences(typeof(ObjectController).Assembly)
+                .AddReferences(typeof(Vector3).Assembly)
+                .AddImports("UnityEngine");
+
+            // null = программа отработала без ошибок и (если это головоломка) решила её
+            string failure = null;
+
+            try
             {
-                outputText.text = "Code Executed";
-                FinishExecution();
+                // Код игрока идёт в фоновом потоке: каждая команда API блокирует его,
+                // пока главный поток не выполнит её до конца.
+                await Task.Run(
+                    () => CSharpScript.EvaluateAsync<object>(
+                        code,
+                        options,
+                        environment,
+                        typeof(CodeEnvironment),
+                        token
+                    ),
+                    token
+                );
+
+                if (zone != null)
+                {
+                    // Даём объектам успокоиться и только потом проверяем результат
+                    await Task.Delay(zone.settleMilliseconds);
+                    failure = zone.Evaluate();
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Остановка может быть от ловушки: тогда показываем её причину
+                failure = (zone != null && zone.HazardFailure != null) ? zone.HazardFailure : "Program stopped";
+            }
+            catch (Exception e)
+            {
+                failure = e.Message;
+            }
+
+            if (zone == null)
+            {
+                outputText.text = failure ?? "Code Executed";
+            }
+            else if (failure == null)
+            {
+                outputText.text = "Puzzle solved!";
+                zone.Solve();
             }
             else
             {
-                outputText.text = "Executing commands...";
+                outputText.text = failure;
+                zone.NotifyFailed();
+
+                // Пауза, чтобы игрок увидел, что пошло не так, затем всё возвращается на места
+                int pause = zone.HazardFailure != null ? Math.Min(zone.resetDelayMilliseconds, 700) : zone.resetDelayMilliseconds;
+                await Task.Delay(pause);
+                zone.ResetState();
             }
         }
-        catch (System.Exception e)
+        finally
         {
-            outputText.text = e.Message;
-            FinishExecution();
+            isRunning = false;
+            IsRunning = false;
         }
     }
 
-    private void HandleQueueFinished()
+    /// <summary>Для кнопки «Стоп».</summary>
+    public void StopCode()
     {
-        queueFinished = true;
-
-        if (isRunning)
-        {
-            outputText.text = "Code Executed";
-            FinishExecution();
-        }
-    }
-
-    private void FinishExecution()
-    {
-        isRunning = false;
-
-        if (CommandProcessor.Instance != null)
-            CommandProcessor.Instance.OnQueueFinished -= HandleQueueFinished;
+        if (isRunning && CommandProcessor.Instance != null)
+            CommandProcessor.Instance.CancelRun();
     }
 
     public void SpawnChange(SpawnerManager activeSpawner)
